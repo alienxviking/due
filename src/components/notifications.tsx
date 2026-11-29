@@ -42,6 +42,11 @@ async function getRegistration(): Promise<ServiceWorkerRegistration> {
   ]);
 }
 
+/** Rejects with `msg` if `p` takes longer than `ms`, so a stuck browser step can't leave the button spinning. */
+function within<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
+  return Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
+}
+
 /** Notification.requestPermission, including the old callback form some browsers still use. */
 function askPermission(): Promise<NotificationPermission> {
   return new Promise((resolve) => {
@@ -76,7 +81,7 @@ function usePush() {
       const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       if (!supported) return setStatus(isIOS() && !isStandalone() ? "ios-install" : "unsupported");
       if (Notification.permission === "denied") return setStatus("denied");
-      const reg = await getRegistration();
+      const reg = await within(getRegistration(), 12_000, "The app's background worker didn't start. Reload the page and try again.");
       const sub = await reg.pushManager.getSubscription();
       if (sub && Notification.permission === "granted") {
         setStatus("on");
@@ -84,33 +89,42 @@ function usePush() {
       } else {
         setStatus("off");
       }
-    })().catch(() => setStatus("unsupported"));
+    })().catch(() => setStatus("off")); // let them tap Turn on and see the real error
   }, []);
 
   const enable = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
-      const perm = Notification.permission === "granted" ? "granted" : await askPermission();
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await within(
+              askPermission(),
+              20_000,
+              (isSamsung() ? "No permission popup appeared. Tap the blocked-notification icon in the address bar if there is one, or: " : "No permission popup appeared. ") + blockedHelp(),
+            );
       if (perm !== "granted") {
         // "default" here means the browser never showed the prompt (Samsung Internet does this when sites can't ask).
         setStatus(perm === "denied" ? "denied" : "off");
         if (perm !== "denied") setError(blockedHelp());
         return;
       }
-      const reg = await getRegistration();
-      let sub = await reg.pushManager.getSubscription();
+      const reg = await within(getRegistration(), 12_000, "The app's background worker didn't start. Reload the page and try again.");
+      let sub = await within(reg.pushManager.getSubscription(), 8_000, "The browser didn't answer (step: check subscription). Reload and try again.");
       if (!sub) {
         const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!) };
         try {
-          sub = await reg.pushManager.subscribe(opts);
-        } catch {
+          sub = await within(reg.pushManager.subscribe(opts), 20_000, "SUBSCRIBE_TIMEOUT");
+        } catch (e) {
+          if ((e as Error).message === "SUBSCRIBE_TIMEOUT")
+            throw new Error("The phone's push service didn't respond (step: subscribe). Check Google Play services is up to date, you're online and not in Secret mode, then try again.");
           // A stale subscription from an old key can make subscribe fail; clear it and retry once.
           await (await reg.pushManager.getSubscription())?.unsubscribe();
-          sub = await reg.pushManager.subscribe(opts);
+          sub = await within(reg.pushManager.subscribe(opts), 20_000, "The phone's push service didn't respond (step: subscribe, retry).");
         }
       }
-      await saveSubscription(sub);
+      await within(saveSubscription(sub), 15_000, "Couldn't reach Due's server to save this device (step: save). Check your connection and try again.");
       setStatus("on");
     } catch (e) {
       const err = e as Error;
@@ -129,7 +143,7 @@ function usePush() {
   const disable = useCallback(async () => {
     setBusy(true);
     try {
-      const reg = await getRegistration();
+      const reg = await within(getRegistration(), 12_000, "The app's background worker didn't start. Reload the page and try again.");
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
         await createClient().from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
