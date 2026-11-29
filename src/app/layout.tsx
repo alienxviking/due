@@ -9,7 +9,14 @@ export const metadata: Metadata = {
   title: "Due",
   description: "Assignment and form deadlines for your batch, with reminders.",
   appleWebApp: { capable: true, title: "Due", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icons/due-apple-180.png" },
+  icons: {
+    icon: [
+      { url: "/icon.png", sizes: "64x64", type: "image/png" },
+      { url: "/icons/due-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/icon.png",
+    apple: "/icons/due-apple-180.png",
+  },
 };
 
 export const viewport: Viewport = {
