@@ -10,9 +10,10 @@ import { GlowButton } from "@/components/glass/buttons";
 import { GlassCard } from "@/components/glass/glass-card";
 import { fieldClass, GlowField, Label } from "@/components/glass/input";
 import { PageHead } from "@/components/glass/page-head";
+import { Segmented } from "@/components/motion/segmented";
 import { DEFAULT_SUBJECT, subjectOf } from "@/lib/subject";
 
-type Defaults = { id?: string; title?: string; url?: string; note?: string | null; date?: string; time?: string; tba?: boolean };
+type Defaults = { id?: string; title?: string; url?: string; note?: string | null; date?: string; time?: string; tba?: boolean; audience?: string };
 
 export function PostForm({
   defaults = {},
@@ -21,6 +22,7 @@ export function PostForm({
   submitLabel,
   back = "/",
   hint,
+  groups = [],
 }: {
   defaults?: Defaults;
   minDate: string;
@@ -28,12 +30,14 @@ export function PostForm({
   submitLabel: string;
   back?: string;
   hint?: string;
+  groups?: string[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(savePost, {});
   const [hasDate, setHasDate] = useState(!(defaults.tba ?? false));
   const [date, setDate] = useState(defaults.date ?? "");
   const [time, setTime] = useState(defaults.time ?? "23:59");
   const [title, setTitle] = useState(defaults.title ?? "");
+  const [audience, setAudience] = useState(defaults.audience ?? "all");
   const subject = subjectOf(title);
 
   return (
@@ -52,6 +56,7 @@ export function PostForm({
           {defaults.id && <input type="hidden" name="id" value={defaults.id} />}
           <input type="hidden" name="back" value={back} />
           <input type="hidden" name="tba" value={hasDate ? "" : "on"} />
+          <input type="hidden" name="audience" value={audience} />
 
           <div>
             <Label htmlFor="title">What&apos;s due?</Label>
@@ -71,9 +76,23 @@ export function PostForm({
           <div>
             <Label htmlFor="url">Link</Label>
             <GlowField>
-              <input id="url" name="url" required inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={defaults.url} placeholder="forms.gle/… or a classroom link" className={fieldClass} />
+              <input id="url" name="url" required inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={defaults.url} placeholder="Any link: GitHub, Forms, Classroom, Drive…" className={fieldClass} />
             </GlowField>
           </div>
+
+          {groups.length > 0 && (
+            <div>
+              <span className="mb-2 block text-sm font-medium text-neutral-300">For</span>
+              <Segmented
+                value={audience}
+                onChange={setAudience}
+                options={[{ value: "all", label: "Both groups" }, ...groups.map((g) => ({ value: g, label: `Group ${g}` }))]}
+              />
+              <p className="mt-2 text-xs text-neutral-500">
+                {audience === "all" ? "Everyone in the batch sees it and gets reminders." : `Only Group ${audience} sees it and gets reminders.`}
+              </p>
+            </div>
+          )}
 
           <div>
             <div className="mb-2 flex items-center justify-between">

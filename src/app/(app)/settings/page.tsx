@@ -1,6 +1,7 @@
 import { GlassCard } from "@/components/glass/glass-card";
 import { PageHead } from "@/components/glass/page-head";
 import { NotificationSettings, SignOutButton } from "@/components/notifications";
+import { GroupSetting } from "@/components/group-picker";
 import { getMe } from "@/lib/me";
 
 export const metadata = { title: "Settings · Due" };
@@ -30,10 +31,23 @@ export default async function Settings() {
             </div>
             <div className="hidden gap-2 sm:flex">
               <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-neutral-400">{profile.batch.toUpperCase()}</span>
+              {profile.group_name && <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-neutral-400">Group {profile.group_name}</span>}
               {isAdmin && <span className="rounded-full border border-tint/30 bg-tint/10 px-2.5 py-0.5 text-xs text-tint">Admin</span>}
             </div>
           </div>
         </GlassCard>
+
+        {profile.groups.length > 0 && (
+          <GlassCard>
+            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
+              <div>
+                <p className="font-semibold text-neutral-100">Your group</p>
+                <p className="text-sm text-neutral-500">You see deadlines for your group and for everyone.</p>
+              </div>
+              <GroupSetting groups={profile.groups} current={profile.group_name} />
+            </div>
+          </GlassCard>
+        )}
 
         <NotificationSettings />
 

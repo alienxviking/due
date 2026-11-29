@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Beam } from "@/components/glass/beam";
 import { GlassCard } from "@/components/glass/glass-card";
 import type { Post } from "@/lib/types";
+import { audienceLabel } from "@/lib/groups";
 import { subjectOf } from "@/lib/subject";
 import { formatDeadline, timeLeft } from "@/lib/time";
 import { Countdown } from "./countdown";
@@ -17,6 +18,7 @@ function host(url: string) {
 /** One deadline as a glass card. The whole card opens the link; `footer` holds actions. */
 export function DeadlineCard({ post, editHref, footer, muted, showAuthor = true }: { post: Post; editHref?: string; footer?: React.ReactNode; muted?: boolean; showAuthor?: boolean }) {
   const s = subjectOf(post.title, post.note);
+  const group = audienceLabel(post.audience);
   const urgent = !muted && !!post.deadline && timeLeft(post.deadline).tone === "urgent";
   const card = (
     <GlassCard className={muted ? "opacity-60" : ""} glow={!muted}>
@@ -25,6 +27,7 @@ export function DeadlineCard({ post, editHref, footer, muted, showAuthor = true 
           <span className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-neutral-400 uppercase">
             <span className="size-2 rounded-full" style={{ background: s.color, boxShadow: `0 0 10px 1px ${s.color}` }} />
             {s.label}
+            {group && <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-px text-[10px] tracking-wider text-neutral-300">{group}</span>}
           </span>
           {post.deadline && !muted ? (
             <Countdown deadline={post.deadline} />

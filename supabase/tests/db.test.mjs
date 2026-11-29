@@ -36,7 +36,7 @@ await db.exec(`
   create table cron.jobs (name text, sched text, cmd text);
   create function cron.schedule(n text, s text, c text) returns bigint language sql as $$ insert into cron.jobs values (n, s, c); select 1::bigint $$;
 `);
-for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql"]) {
+for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql", "20261130000001_groups.sql"]) {
   const sql = readFileSync(`${dir}/${f}`, "utf8").replace(/create extension[^;]*;/g, "");
   await db.exec(sql);
 }
@@ -152,6 +152,21 @@ await as(f2, "select public.save_push_subscription('https://push/1', 'k2', 'a2')
 ok((await as(f1, "select * from public.push_subscriptions")).length === 0, "shared device moves to latest user");
 ok((await as(f2, "select * from public.push_subscriptions")).length === 1, "user sees own device");
 ok((await err(() => as(f1, "insert into public.push_subscriptions values ('https://push/2', $1, 'k', 'a')", [f2]))) !== null, "can't register device for someone else");
+
+// --- groups (24bcs is split into A and B)
+const meF1 = (await as(f1, "select public.me() m"))[0].m;
+ok(JSON.stringify(meF1.groups) === '["A","B"]' && meF1.group_name === null, "new user has no group and is offered A/B");
+ok((await err(() => as(f1, "select public.set_my_group('C')"))) !== null, "can't pick a group that doesn't exist");
+await as(f1, "select public.set_my_group('B')");
+ok((await as(f1, "select public.me() m"))[0].m.group_name === "B", "user picks group B");
+ok((await err(() => as(null, "select public.set_my_group('A')"))) !== null, "signed-out can't pick a group");
+ok((await as(f2, "select group_name from public.profiles where id = $1", [f1])).length === 0, "can't read other people's groups");
+await (err(() => as(f1, "update public.profiles set group_name = 'Z' where id = $1", [f1])));
+ok((await q("select group_name from public.profiles where id = $1", [f1]))[0].group_name === "B", "can't write own profile directly");
+ok((await as(f1, "insert into public.posts (title, url, audience) values ('Group B lab', 'https://g.b', 'B') returning audience"))[0].audience === "B", "post for one group");
+ok((await as(f1, "insert into public.posts (title, url) values ('All', 'https://g.a') returning audience"))[0].audience === "all", "audience defaults to everyone");
+ok((await err(() => as(f1, "insert into public.posts (title, url, audience) values ('x', 'https://g.c', 'C')"))) !== null, "unknown group rejected");
+ok((await as(f1, "insert into public.posts (title, url, audience) values ('blank', 'https://g.d', '') returning audience"))[0].audience === "all", "blank audience means everyone");
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

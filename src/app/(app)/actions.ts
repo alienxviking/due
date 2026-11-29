@@ -39,7 +39,8 @@ export async function savePost(_: FormState, form: FormData): Promise<FormState>
     if (!id && new Date(deadline).getTime() < Date.now()) return { error: "That deadline has already passed." };
   }
 
-  const fields = { title, url, note, deadline };
+  const audience = String(form.get("audience") || "all");
+  const fields = { title, url, note, deadline, audience };
   if (id) {
     const { data, error } = await supabase.from("posts").update(fields).eq("id", id).select("id");
     if (error) return { error: error.message };
@@ -75,6 +76,13 @@ export async function rejectPost(id: string, reason: string) {
 export async function deletePost(id: string) {
   const { supabase } = await getSession();
   const { error } = await supabase.from("posts").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+}
+
+export async function setGroup(group: string) {
+  const { supabase } = await getSession();
+  const { error } = await supabase.rpc("set_my_group", { g: group });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 }

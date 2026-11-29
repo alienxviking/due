@@ -3,13 +3,14 @@ import { FeedTabs } from "@/components/feed-tabs";
 import { PageHead } from "@/components/glass/page-head";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { getMe, getSession } from "@/lib/me";
+import { forGroup } from "@/lib/groups";
 import type { Post } from "@/lib/types";
 
 export const metadata = { title: "Past · Due" };
 
 export default async function Past() {
   const { supabase, batch } = await getSession();
-  const [{ isAdmin }, { data }] = await Promise.all([
+  const [{ isAdmin, profile }, { data }] = await Promise.all([
     getMe(),
     supabase
       .from("posts")
@@ -21,7 +22,7 @@ export default async function Past() {
       .limit(50)
       .returns<Post[]>(),
   ]);
-  const posts = data ?? [];
+  const posts = forGroup(data ?? [], profile.group_name);
 
   return (
     <PullToRefresh>

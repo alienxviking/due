@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { Flash } from "@/components/flash";
 import { IslandProvider } from "@/components/island";
 import { Backdrop } from "@/components/glass/backdrop";
@@ -9,10 +10,12 @@ import { getMe, getSession } from "@/lib/me";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase } = await getSession();
   // Both in parallel. Only admins can see others' pending posts, so the count only matters for them.
-  const [{ isAdmin }, { count }] = await Promise.all([
+  const [{ isAdmin, profile }, { count }] = await Promise.all([
     getMe(),
     supabase.from("posts").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
+  // Batches split into groups: ask on first sign-in.
+  if (profile.groups.length && !profile.group_name) redirect("/welcome");
 
   return (
     <IslandProvider>

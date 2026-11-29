@@ -4,6 +4,7 @@ import { HomeView } from "@/components/home-view";
 import { NotificationBanner } from "@/components/notifications";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { getMe, getSession } from "@/lib/me";
+import { forGroup } from "@/lib/groups";
 import { groupOf } from "@/lib/time";
 import type { Post } from "@/lib/types";
 
@@ -22,7 +23,8 @@ export default async function Home() {
       .order("deadline", { ascending: true, nullsFirst: false })
       .returns<Post[]>(),
   ]);
-  const posts = data ?? [];
+  // Fetched in parallel with the profile, then narrowed to everyone's + my group's posts.
+  const posts = forGroup(data ?? [], profile.group_name);
   const week = posts.filter((p) => p.deadline && ["Today", "Tomorrow", "This week"].includes(groupOf(p.deadline, now))).length;
   const first = profile.name?.split(" ")[0] ?? "there";
 

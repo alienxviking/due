@@ -7,6 +7,8 @@ export type Profile = {
   name: string | null;
   batch: string;
   role: Role;
+  group_name: string | null; // e.g. "A"; null until picked
+  groups: string[]; // groups this batch is split into; empty = none
 };
 
 export type Post = {
@@ -18,6 +20,7 @@ export type Post = {
   status: PostStatus;
   reject_reason: string | null;
   batch: string;
+  audience: string; // "all" or a group, e.g. "A"
   author_id: string | null;
   author_name: string | null;
   created_at: string;

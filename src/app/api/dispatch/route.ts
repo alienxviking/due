@@ -17,7 +17,7 @@ function message(kind: string, p: Post): PushMessage | null {
     case "submitted":
       return { title: "New post to review", body: `${p.title} · by ${p.author_name ?? "someone"}`, url: "/admin", tag };
     case "approved":
-      return { title: "📌 New deadline", body: `${p.title} · ${due}`, url: "/", tag };
+      return { title: p.audience && p.audience !== "all" ? `📌 New deadline · Group ${p.audience}` : "📌 New deadline", body: `${p.title} · ${due}`, url: "/", tag };
     case "rejected":
       return {
         title: "Your post wasn't approved",
@@ -68,7 +68,10 @@ export async function POST(request: NextRequest) {
           } else if (ev.kind === "rejected") {
             audience = post.author_id ? [post.author_id] : [];
           } else {
-            const { data } = await admin.from("profiles").select("id").eq("batch", post.batch);
+            // Everyone in the batch, or only the post's group.
+            let who = admin.from("profiles").select("id").eq("batch", post.batch);
+            if (post.audience && post.audience !== "all") who = who.eq("group_name", post.audience);
+            const { data } = await who;
             audience = (data ?? []).map((r) => r.id);
           }
           devices += await sendToUsers(admin, audience, msg);

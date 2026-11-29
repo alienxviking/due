@@ -33,7 +33,8 @@ export default async function EditPost({
       submitLabel="Save"
       back={safeBack}
       hint={post.status === "approved" ? (post.deadline ? "Changing the date notifies everyone." : "Adding a date notifies everyone.") : undefined}
-      defaults={{ id: post.id, title: post.title, url: post.url, note: post.note, date: parts?.date, time: parts?.time, tba: !post.deadline }}
+      defaults={{ id: post.id, title: post.title, url: post.url, note: post.note, date: parts?.date, time: parts?.time, tba: !post.deadline, audience: post.audience }}
+      groups={profile.groups}
     />
   );
 }

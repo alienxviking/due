@@ -20,14 +20,12 @@ export const getSession = cache(async () => {
   return { supabase, userId: claims.sub as string, email, batch };
 });
 
-/** Profile (role, name). One small query, cached per request; run it in parallel with page queries. */
+/** Profile (role, name, group). One small query, cached per request; run it in parallel with page queries. */
 export const getMe = cache(async () => {
-  const { supabase, userId } = await getSession();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, email, name, batch, role")
-    .eq("id", userId)
-    .single<Profile>();
+  const { supabase } = await getSession();
+  // public.me() returns the profile plus the groups this batch can pick from, in one call.
+  const { data } = await supabase.rpc("me");
+  const profile = data as Profile | null;
   if (!profile) redirect("/login?error=" + encodeURIComponent("Your account isn't set up. Try signing in again."));
   return { supabase, profile, isAdmin: profile.role === "admin" };
 });
