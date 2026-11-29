@@ -21,6 +21,35 @@ function isIOS() {
 function isStandalone() {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
+function isSamsung() {
+  return /SamsungBrowser/i.test(navigator.userAgent);
+}
+
+/** What to do when the browser won't show the permission prompt or has blocked it. */
+export function blockedHelp() {
+  if (isSamsung())
+    return "Samsung Internet blocked it. Open the ≡ menu → Settings → Sites and downloads → Notifications, allow sites to ask and allow due-sst.vercel.app. Also check Android Settings → Apps → Samsung Internet → Notifications is on. Secret mode can't get notifications.";
+  return "Blocked for Due. Allow notifications for this site in your browser settings (and for the browser in Android Settings → Apps), then try again.";
+}
+
+/** The service worker registration, registering it if needed. Never waits forever. */
+async function getRegistration(): Promise<ServiceWorkerRegistration> {
+  const reg = (await navigator.serviceWorker.getRegistration("/")) ?? (await navigator.serviceWorker.register("/sw.js"));
+  if (reg.active) return reg;
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, no) => setTimeout(() => no(new Error("The app's background worker didn't start. Reload the page and try again.")), 10_000)),
+  ]);
+}
+
+/** Notification.requestPermission, including the old callback form some browsers still use. */
+function askPermission(): Promise<NotificationPermission> {
+  return new Promise((resolve) => {
+    const p = Notification.requestPermission(resolve);
+    if (p && typeof p.then === "function") p.then(resolve, () => resolve(Notification.permission));
+  });
+}
+
 function keyBytes(base64: string) {
   const pad = "=".repeat((4 - (base64.length % 4)) % 4);
   const raw = atob((base64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
@@ -47,7 +76,7 @@ function usePush() {
       const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       if (!supported) return setStatus(isIOS() && !isStandalone() ? "ios-install" : "unsupported");
       if (Notification.permission === "denied") return setStatus("denied");
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getRegistration();
       const sub = await reg.pushManager.getSubscription();
       if (sub && Notification.permission === "granted") {
         setStatus("on");
@@ -62,22 +91,36 @@ function usePush() {
     setBusy(true);
     setError(null);
     try {
-      const perm = await Notification.requestPermission();
+      const perm = Notification.permission === "granted" ? "granted" : await askPermission();
       if (perm !== "granted") {
+        // "default" here means the browser never showed the prompt (Samsung Internet does this when sites can't ask).
         setStatus(perm === "denied" ? "denied" : "off");
+        if (perm !== "denied") setError(blockedHelp());
         return;
       }
-      const reg = await navigator.serviceWorker.ready;
-      const sub =
-        (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: keyBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
-        }));
+      const reg = await getRegistration();
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!) };
+        try {
+          sub = await reg.pushManager.subscribe(opts);
+        } catch {
+          // A stale subscription from an old key can make subscribe fail; clear it and retry once.
+          await (await reg.pushManager.getSubscription())?.unsubscribe();
+          sub = await reg.pushManager.subscribe(opts);
+        }
+      }
       await saveSubscription(sub);
       setStatus("on");
     } catch (e) {
-      setError((e as Error).message || "Couldn't turn on notifications.");
+      const err = e as Error;
+      setError(
+        err.name === "NotAllowedError"
+          ? blockedHelp()
+          : err.name === "AbortError"
+            ? "The phone's push service refused the request. Check you're online and not in Secret/Incognito mode, then try again."
+            : err.message || "Couldn't turn on notifications.",
+      );
     } finally {
       setBusy(false);
     }
@@ -86,7 +129,7 @@ function usePush() {
   const disable = useCallback(async () => {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getRegistration();
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
         await createClient().from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
@@ -152,9 +195,9 @@ export function NotificationSettings() {
   const note =
     error ??
     (status === "denied"
-      ? "Blocked for Due. Allow notifications in your phone or browser settings, then come back."
+      ? blockedHelp()
       : status === "unsupported"
-        ? "This browser can't receive notifications. Use Chrome on Android or Safari on iPhone."
+        ? "This browser can't receive notifications. Use Chrome or Samsung Internet on Android (not Secret/Incognito mode), or Safari on iPhone."
         : status === "ios-install"
           ? "On iPhone, notifications only work after adding Due to your Home Screen."
           : "New deadlines, plus reminders 24 hours and 2 hours before each one.");
@@ -178,6 +221,13 @@ export function NotificationSettings() {
         </div>
         <p className={`mt-4 text-sm ${error ? "text-red" : "text-neutral-400"}`}>{note}</p>
         {status === "ios-install" && <IOSSteps />}
+        {status === "denied" && (
+          <div className="mt-4">
+            <GhostButton disabled={busy} onClick={enable}>
+              {busy ? <Spinner size={16} /> : "I've allowed it, try again"}
+            </GhostButton>
+          </div>
+        )}
         {(status === "on" || can) && (
           <div className="mt-5 flex flex-wrap gap-2">
             {status === "on" && (
