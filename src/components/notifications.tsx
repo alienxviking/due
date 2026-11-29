@@ -321,3 +321,39 @@ export function NotificationBanner() {
     </AnimatePresence>
   );
 }
+
+/** Sign out, first removing this device's push subscription so it stops getting notifications. */
+export function SignOutButton() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      action="/auth/signout"
+      method="post"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        setBusy(true);
+        try {
+          if ("serviceWorker" in navigator && "PushManager" in window) {
+            const reg = await within(navigator.serviceWorker.getRegistration("/"), 4_000, "timeout");
+            const sub = await within(reg ? reg.pushManager.getSubscription() : Promise.resolve(null), 4_000, "timeout");
+            if (sub) {
+              await within(Promise.resolve(createClient().from("push_subscriptions").delete().eq("endpoint", sub.endpoint)), 6_000, "timeout");
+              await sub.unsubscribe();
+            }
+          }
+        } catch {
+          // Best effort: never block signing out.
+        }
+        form.submit();
+      }}
+    >
+      <button
+        disabled={busy}
+        className="flex w-full items-center justify-center rounded-full border border-red/20 bg-red/[0.05] py-3 text-[15px] font-medium text-red transition-colors hover:bg-red/10"
+      >
+        {busy ? <Spinner size={16} /> : "Sign out"}
+      </button>
+    </form>
+  );
+}

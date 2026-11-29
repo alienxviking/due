@@ -1,6 +1,6 @@
 import { GlassCard } from "@/components/glass/glass-card";
 import { PageHead } from "@/components/glass/page-head";
-import { NotificationSettings } from "@/components/notifications";
+import { NotificationSettings, SignOutButton } from "@/components/notifications";
 import { getMe } from "@/lib/me";
 
 export const metadata = { title: "Settings · Due" };
@@ -37,9 +37,7 @@ export default async function Settings() {
 
         <NotificationSettings />
 
-        <form action="/auth/signout" method="post">
-          <button className="w-full rounded-full border border-red/20 bg-red/[0.05] py-3 text-[15px] font-medium text-red transition-colors hover:bg-red/10">Sign out</button>
-        </form>
+        <SignOutButton />
       </div>
     </div>
   );
