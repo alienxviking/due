@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { WHOLE_BATCH } from "@/lib/groups";
 import { sendToUsers, type PushMessage } from "@/lib/push";
 import { formatDeadline } from "@/lib/time";
 import type { Post } from "@/lib/types";
@@ -17,7 +18,12 @@ function message(kind: string, p: Post): PushMessage | null {
     case "submitted":
       return { title: "New post to review", body: `${p.title} · by ${p.author_name ?? "someone"}`, url: "/admin", tag };
     case "approved":
-      return { title: p.audience && p.audience !== "all" ? `📌 New deadline · Group ${p.audience}` : "📌 New deadline", body: `${p.title} · ${due}`, url: "/", tag };
+      return {
+        title: p.audience === "bits" ? "📌 New BITS assignment" : p.audience && p.audience !== "all" ? `📌 New deadline · Group ${p.audience}` : "📌 New deadline",
+        body: `${p.title} · ${due}`,
+        url: "/",
+        tag,
+      };
     case "rejected":
       return {
         title: "Your post wasn't approved",
@@ -31,6 +37,11 @@ function message(kind: string, p: Post): PushMessage | null {
       return { title: "Deadline changed", body: `${p.title} · now ${due}`, url: "/", tag };
     case "reminder_24h":
       return { title: "Due in 24 hours", body: `${p.title} · ${formatDeadline(p.deadline)}`, url: "/", tag };
+    case "reminder": {
+      // Every 3 hours during the last 24.
+      const hours = p.deadline ? Math.max(1, Math.round((new Date(p.deadline).getTime() - Date.now()) / 3600e3)) : 0;
+      return { title: `${hours <= 3 ? "⏰ " : ""}Due in ${hours} ${hours === 1 ? "hour" : "hours"}`, body: `${p.title} · ${formatDeadline(p.deadline)}`, url: "/", tag: `${p.id}:reminder` };
+    }
     case "reminder_2h":
       return { title: "⏰ Due in 2 hours", body: `${p.title} · ${formatDeadline(p.deadline)}`, url: "/", tag };
     default:
@@ -70,9 +81,15 @@ export async function POST(request: NextRequest) {
           } else {
             // Everyone in the batch, or only the post's group.
             let who = admin.from("profiles").select("id").eq("batch", post.batch);
-            if (post.audience && post.audience !== "all") who = who.eq("group_name", post.audience);
+            if (post.audience && !WHOLE_BATCH.includes(post.audience)) who = who.eq("group_name", post.audience);
             const { data } = await who;
             audience = (data ?? []).map((r) => r.id);
+            // Reminders skip people who've marked it done.
+            if (ev.kind.startsWith("reminder")) {
+              const { data: done } = await admin.from("post_done").select("user_id").eq("post_id", post.id);
+              const skip = new Set((done ?? []).map((r) => r.user_id));
+              audience = audience.filter((id) => !skip.has(id));
+            }
           }
           devices += await sendToUsers(admin, audience, msg);
         }

@@ -1,11 +1,15 @@
 import type { Post } from "@/lib/types";
 
-/** Posts this person should see: everyone's, plus their own group's. No group yet = everything. */
+/** Audiences everyone in the batch gets: plain posts and BITS assignments. */
+export const WHOLE_BATCH = ["all", "bits"];
+
+/** Posts this person should see: the whole batch's, plus their own group's. No group yet = everything. */
 export function forGroup(posts: Post[], group: string | null): Post[] {
-  return group ? posts.filter((p) => p.audience === "all" || p.audience === group) : posts;
+  return group ? posts.filter((p) => WHOLE_BATCH.includes(p.audience) || p.audience === group) : posts;
 }
 
-/** "Group A", or null for posts meant for everyone. */
+/** Badge text: "Group A", "BITS", or null for posts meant for everyone. */
 export function audienceLabel(audience: string | undefined): string | null {
-  return audience && audience !== "all" ? `Group ${audience}` : null;
+  if (!audience || audience === "all") return null;
+  return audience === "bits" ? "BITS" : `Group ${audience}`;
 }

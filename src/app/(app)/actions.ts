@@ -86,3 +86,13 @@ export async function setGroup(group: string) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 }
+
+/** Tick a deadline off (or undo). Done deadlines stop sending you reminders. */
+export async function markDone(postId: string, done: boolean) {
+  const { supabase } = await getSession();
+  const { error } = done
+    ? await supabase.from("post_done").upsert({ post_id: postId }, { onConflict: "user_id,post_id", ignoreDuplicates: true })
+    : await supabase.from("post_done").delete().eq("post_id", postId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/");
+}

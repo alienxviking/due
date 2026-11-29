@@ -8,10 +8,12 @@ import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-heig
 import { Switch } from "@/components/animate-ui/components/radix/switch";
 import { GlowButton } from "@/components/glass/buttons";
 import { GlassCard } from "@/components/glass/glass-card";
+import { DateField, TimeField } from "@/components/glass/date-time";
 import { fieldClass, GlowField, Label } from "@/components/glass/input";
 import { PageHead } from "@/components/glass/page-head";
 import { Segmented } from "@/components/motion/segmented";
 import { DEFAULT_SUBJECT, subjectOf } from "@/lib/subject";
+import { todayIST } from "@/lib/time";
 
 type Defaults = { id?: string; title?: string; url?: string; note?: string | null; date?: string; time?: string; tba?: boolean; audience?: string };
 
@@ -51,7 +53,8 @@ export function PostForm({
           </Link>
         }
       />
-      <GlassCard>
+      {/* overflow-visible so the date and time popovers aren't clipped by the card */}
+      <GlassCard innerClassName="overflow-visible">
         <form action={action} className="flex flex-col gap-6 p-5 md:p-8">
           {defaults.id && <input type="hidden" name="id" value={defaults.id} />}
           <input type="hidden" name="back" value={back} />
@@ -80,19 +83,27 @@ export function PostForm({
             </GlowField>
           </div>
 
-          {groups.length > 0 && (
-            <div>
-              <span className="mb-2 block text-sm font-medium text-neutral-300">For</span>
-              <Segmented
-                value={audience}
-                onChange={setAudience}
-                options={[{ value: "all", label: "Both groups" }, ...groups.map((g) => ({ value: g, label: `Group ${g}` }))]}
-              />
-              <p className="mt-2 text-xs text-neutral-500">
-                {audience === "all" ? "Everyone in the batch sees it and gets reminders." : `Only Group ${audience} sees it and gets reminders.`}
-              </p>
-            </div>
-          )}
+          <div>
+            <span className="mb-2 block text-sm font-medium text-neutral-300">For</span>
+            <Segmented
+              value={audience}
+              onChange={setAudience}
+              className={`grid w-full ${["grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"][Math.min(groups.length, 3)]}`}
+              itemClassName="whitespace-nowrap px-2"
+              options={[
+                { value: "all", label: groups.length ? "Both" : "Everyone" },
+                ...groups.map((g) => ({ value: g, label: `Group ${g}` })),
+                { value: "bits", label: "BITS" },
+              ]}
+            />
+            <p className="mt-2 text-xs text-neutral-500">
+              {audience === "all"
+                ? "Everyone in the batch sees it and gets reminders."
+                : audience === "bits"
+                  ? "A BITS assignment: everyone in the batch sees it, tagged BITS."
+                  : `Only Group ${audience} sees it and gets reminders.`}
+            </p>
+          </div>
 
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -102,16 +113,12 @@ export function PostForm({
                 <Switch checked={hasDate} onCheckedChange={setHasDate} aria-label="Has a deadline date" />
               </label>
             </div>
-            <AutoHeight deps={[hasDate]}>
+            <AutoHeight deps={[hasDate]} style={{ overflow: "visible" }}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {hasDate ? (
                   <motion.div key="d" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-[1fr_auto] gap-3 p-0.5">
-                    <GlowField>
-                      <input type="date" name="date" aria-label="Date" min={minDate} value={date} onChange={(e) => setDate(e.target.value)} required className={`${fieldClass} glass-picker`} />
-                    </GlowField>
-                    <GlowField>
-                      <input type="time" name="time" aria-label="Time" value={time} onChange={(e) => setTime(e.target.value)} required className={`${fieldClass} glass-picker`} />
-                    </GlowField>
+                    <DateField name="date" value={date} onChange={setDate} min={minDate} today={todayIST()} />
+                    <TimeField name="time" value={time} onChange={setTime} />
                   </motion.div>
                 ) : (
                   <motion.p key="t" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="rounded-xl border border-dashed border-yellow/30 bg-yellow/[0.05] px-4 py-3 text-sm text-yellow">
@@ -120,7 +127,7 @@ export function PostForm({
                 )}
               </AnimatePresence>
             </AutoHeight>
-            {hasDate && <p className="mt-2 text-xs text-neutral-500">Indian time. Reminders go out 24 hours and 2 hours before.</p>}
+            {hasDate && <p className="mt-2 text-xs text-neutral-500">Indian time. Reminders every 3 hours during the last 24.</p>}
           </div>
 
           <div>

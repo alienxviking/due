@@ -36,7 +36,7 @@ await db.exec(`
   create table cron.jobs (name text, sched text, cmd text);
   create function cron.schedule(n text, s text, c text) returns bigint language sql as $$ insert into cron.jobs values (n, s, c); select 1::bigint $$;
 `);
-for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql", "20261130000001_groups.sql"]) {
+for (const f of ["20261125000001_schema.sql", "20261125000002_jobs.sql", "20261130000001_groups.sql", "20261130000002_reminders_done_bits.sql"]) {
   const sql = readFileSync(`${dir}/${f}`, "utf8").replace(/create extension[^;]*;/g, "");
   await db.exec(sql);
 }
@@ -114,20 +114,27 @@ const kinds = (await q("select kind from private.outbox order by id")).map(r => 
 ok(JSON.stringify(kinds) === JSON.stringify(["submitted", "approved", "approved", "deadline_set", "deadline_changed"]),
   "outbox events: " + kinds.join(","));
 
-// --- premark + reminders
+// --- reminders: every 3 hours in the last 24
 const p4 = (await as(admin, "insert into public.posts (title, url, deadline) values ('Soon', 'https://s.o', now() + interval '5 hours') returning *"))[0];
-ok(p4.reminded_24h_at && !p4.reminded_2h_at, "post due in 5h: 24h reminder pre-marked");
-await db.exec("alter table public.posts disable trigger posts_before_update");
-await q(`update public.posts set deadline = now() + interval '23 hours', reminded_24h_at = null, reminded_2h_at = null where id = $1`, [p1.id]);
-await q(`update public.posts set deadline = now() + interval '90 minutes', reminded_24h_at = now(), reminded_2h_at = null where id = $1`, [p4.id]);
-await db.exec("alter table public.posts enable trigger posts_before_update");
+ok(p4.last_reminder_slot === 6, "post due in 5h starts at the 6h slot (no instant reminder)");
+await db.exec("alter table public.posts disable trigger posts_reminder_slot");
+await q(`update public.posts set deadline = now() + interval '23 hours', last_reminder_slot = null where id = $1`, [p1.id]);
+await q(`update public.posts set deadline = now() + interval '170 minutes', last_reminder_slot = 6 where id = $1`, [p4.id]);
+await db.exec("alter table public.posts enable trigger posts_reminder_slot");
 await db.exec("delete from private.outbox");
 ok((await q("select private.enqueue_reminders() n"))[0].n === 2, "two reminders queued");
-ok((await q("select private.enqueue_reminders() n"))[0].n === 0, "reminders never queued twice");
-const rk = await q("select kind, post_id from private.outbox order by kind");
-ok(rk.length === 2 && rk[0].kind === "reminder_24h" && rk[0].post_id === p1.id && rk[1].kind === "reminder_2h" && rk[1].post_id === p4.id, "right reminder for each post");
+ok((await q("select private.enqueue_reminders() n"))[0].n === 0, "same slot never queued twice");
+const rk = await q("select kind from private.outbox");
+const slots = await q("select id, last_reminder_slot s from public.posts where id in ($1, $2)", [p1.id, p4.id]);
+ok(rk.every(r => r.kind === "reminder") && slots.find(r => r.id === p1.id).s === 24 && slots.find(r => r.id === p4.id).s === 3, "slots 24h and 3h");
+await db.exec("alter table public.posts disable trigger posts_reminder_slot");
+await q(`update public.posts set deadline = now() + interval '20 hours 30 minutes' where id = $1`, [p1.id]);
+await db.exec("alter table public.posts enable trigger posts_reminder_slot");
+ok((await q("select private.enqueue_reminders() n"))[0].n === 1 && (await q("select last_reminder_slot s from public.posts where id = $1", [p1.id]))[0].s === 21, "3 hours later: next reminder at 21h");
+await as(f1, "update public.posts set last_reminder_slot = 0 where id = $1", [p1.id]);
+ok((await q("select last_reminder_slot s from public.posts where id = $1", [p1.id]))[0].s === 21, "users can't touch reminder state");
 await as(admin, "update public.posts set deadline = now() + interval '4 days' where id = $1", [p1.id]);
-ok(!(await q("select reminded_24h_at from public.posts where id = $1", [p1.id]))[0].reminded_24h_at, "moving a deadline resets reminders");
+ok((await q("select last_reminder_slot s from public.posts where id = $1", [p1.id]))[0].s === null, "moving a deadline resets reminders");
 
 // --- dispatch plumbing
 ok((await q("select count(*)::int n from net.calls"))[0].n === 0, "no ping before config is set");
@@ -141,7 +148,7 @@ const claimed = await q("select * from public.claim_outbox(10)");
 const again = await q("select * from public.claim_outbox(10)");
 await q("select public.finish_outbox($1)", [claimed.map(c => c.id)]);
 await db.exec("reset role");
-ok(claimed.length === 4 && again.length === 0, `service role claims each event once (${claimed.length})`);
+ok(claimed.length === 6 && again.length === 0, `service role claims each event once (${claimed.length})`);
 ok((await q("select count(*)::int n from private.outbox where sent_at is null"))[0].n === 0, "finished events marked sent");
 await db.exec("select private.tick()");
 ok((await q("select count(*)::int n from cron.jobs"))[0].n === 1, "cron job scheduled");
@@ -167,6 +174,15 @@ ok((await as(f1, "insert into public.posts (title, url, audience) values ('Group
 ok((await as(f1, "insert into public.posts (title, url) values ('All', 'https://g.a') returning audience"))[0].audience === "all", "audience defaults to everyone");
 ok((await err(() => as(f1, "insert into public.posts (title, url, audience) values ('x', 'https://g.c', 'C')"))) !== null, "unknown group rejected");
 ok((await as(f1, "insert into public.posts (title, url, audience) values ('blank', 'https://g.d', '') returning audience"))[0].audience === "all", "blank audience means everyone");
+
+// --- BITS + done
+ok((await as(f1, "insert into public.posts (title, url, audience) values ('BITS quiz', 'https://b.q', 'bits') returning audience"))[0].audience === "bits", "BITS assignment allowed");
+await as(f1, "insert into public.post_done (post_id) values ($1)", [p1.id]);
+ok((await as(f1, "select * from public.post_done")).length === 1, "user marks a deadline done");
+ok((await as(f2, "select * from public.post_done")).length === 0, "can't see others' done marks");
+ok((await err(() => as(f2, "insert into public.post_done (user_id, post_id) values ($1, $2)", [f1, p3.id]))) !== null, "can't mark done for someone else");
+await as(f1, "delete from public.post_done where post_id = $1", [p1.id]);
+ok((await as(f1, "select * from public.post_done")).length === 0, "user un-marks done");
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);

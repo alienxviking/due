@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { markDone } from "@/app/(app)/actions";
 import { AnimatePresence, motion } from "motion/react";
 import { Count } from "@/components/count";
 import { DeadlineCard } from "@/components/deadline-card";
@@ -9,7 +11,7 @@ import { GlowingEffect } from "@/components/ui/glowing-effect";
 import { useIslandNext } from "@/components/island";
 import { NextUp } from "@/components/next-up";
 import { subjectOf } from "@/lib/subject";
-import { tap } from "@/lib/haptics";
+import { success, tap } from "@/lib/haptics";
 import { formatDeadline, GROUPS, groupOf, type Group } from "@/lib/time";
 import type { Post } from "@/lib/types";
 
@@ -45,8 +47,31 @@ function Tile({ label, dot, count, on, onClick }: { label: string; dot: string; 
   );
 }
 
-export function HomeView({ posts, isAdmin, now }: { posts: Post[]; isAdmin: boolean; now: number }) {
+export function HomeView({ posts: all, doneIds, isAdmin, now }: { posts: Post[]; doneIds: string[]; isAdmin: boolean; now: number }) {
   const [filter, setFilter] = useState<Filter>("all");
+  // Optimistic done marks on top of what the server sent.
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [, start] = useTransition();
+  const isDone = (id: string) => overrides[id] ?? doneIds.includes(id);
+  const posts = all.filter((p) => !isDone(p.id));
+  const donePosts = all.filter((p) => isDone(p.id));
+  const toggle = (p: Post) => {
+    const next = !isDone(p.id);
+    tap(8);
+    setOverrides((o) => ({ ...o, [p.id]: next }));
+    start(async () => {
+      try {
+        await markDone(p.id, next);
+        if (next) {
+          success();
+          toast.success("Done. No more reminders for this one.");
+        }
+      } catch (e) {
+        setOverrides((o) => ({ ...o, [p.id]: !next }));
+        toast.error((e as Error).message || "Couldn't save that. Try again.");
+      }
+    });
+  };
 
   const { groups, counts } = useMemo(() => {
     const groups = new Map<Group, Post[]>();
@@ -115,7 +140,7 @@ export function HomeView({ posts, isAdmin, now }: { posts: Post[]; isAdmin: bool
                       whileHover={{ y: -3 }}
                       transition={{ delay: Math.min(i, 8) * 0.04, type: "spring", stiffness: 300, damping: 28 }}
                     >
-                      <DeadlineCard post={p} editHref={editHref(p)} />
+                      <DeadlineCard post={p} editHref={editHref(p)} onDone={() => toggle(p)} />
                     </motion.div>
                   ))}
               </div>
@@ -123,6 +148,25 @@ export function HomeView({ posts, isAdmin, now }: { posts: Post[]; isAdmin: bool
           )}
         </motion.div>
       </AnimatePresence>
+
+      {donePosts.length > 0 && (
+        <section className="mt-12">
+          <h3 className="mb-4 flex items-center gap-3 text-sm font-medium text-neutral-500">
+            Done
+            <span className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
+            <span className="tabular-nums text-neutral-600">{donePosts.length}</span>
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+            <AnimatePresence initial={false}>
+              {donePosts.map((p) => (
+                <motion.div key={p.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
+                  <DeadlineCard post={p} done onDone={() => toggle(p)} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        </section>
+      )}
     </>
   );
 }

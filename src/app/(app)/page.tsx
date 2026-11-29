@@ -12,7 +12,7 @@ export default async function Home() {
   const { supabase, batch } = await getSession();
   const now = Date.now();
 
-  const [{ profile, isAdmin }, { data }] = await Promise.all([
+  const [{ profile, isAdmin }, { data }, { data: doneRows }] = await Promise.all([
     getMe(),
     supabase
       .from("posts")
@@ -22,10 +22,12 @@ export default async function Home() {
       .or(`deadline.gte.${new Date(now).toISOString()},deadline.is.null`)
       .order("deadline", { ascending: true, nullsFirst: false })
       .returns<Post[]>(),
+    supabase.from("post_done").select("post_id"), // only my own marks (RLS)
   ]);
+  const doneIds = (doneRows ?? []).map((r) => r.post_id as string);
   // Fetched in parallel with the profile, then narrowed to everyone's + my group's posts.
   const posts = forGroup(data ?? [], profile.group_name);
-  const week = posts.filter((p) => p.deadline && ["Today", "Tomorrow", "This week"].includes(groupOf(p.deadline, now))).length;
+  const week = posts.filter((p) => !doneIds.includes(p.id) && p.deadline && ["Today", "Tomorrow", "This week"].includes(groupOf(p.deadline, now))).length;
   const first = profile.name?.split(" ")[0] ?? "there";
 
   return (
@@ -38,7 +40,7 @@ export default async function Home() {
         className="flex-col items-start md:flex-row md:items-end"
       />
       <NotificationBanner />
-      <HomeView posts={posts} isAdmin={isAdmin} now={now} />
+      <HomeView posts={posts} doneIds={doneIds} isAdmin={isAdmin} now={now} />
     </PullToRefresh>
   );
 }

@@ -16,12 +16,28 @@ function host(url: string) {
 }
 
 /** One deadline as a glass card. The whole card opens the link; `footer` holds actions. */
-export function DeadlineCard({ post, editHref, footer, muted, showAuthor = true }: { post: Post; editHref?: string; footer?: React.ReactNode; muted?: boolean; showAuthor?: boolean }) {
+export function DeadlineCard({
+  post,
+  editHref,
+  footer,
+  muted,
+  showAuthor = true,
+  done,
+  onDone,
+}: {
+  post: Post;
+  editHref?: string;
+  footer?: React.ReactNode;
+  muted?: boolean;
+  showAuthor?: boolean;
+  done?: boolean;
+  onDone?: () => void;
+}) {
   const s = subjectOf(post.title, post.note);
   const group = audienceLabel(post.audience);
-  const urgent = !muted && !!post.deadline && timeLeft(post.deadline).tone === "urgent";
+  const urgent = !muted && !done && !!post.deadline && timeLeft(post.deadline).tone === "urgent";
   const card = (
-    <GlassCard className={muted ? "opacity-60" : ""} glow={!muted}>
+    <GlassCard className={muted || done ? "opacity-60" : ""} glow={!muted && !done}>
       <div className="relative flex h-full flex-col p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-neutral-400 uppercase">
@@ -29,14 +45,21 @@ export function DeadlineCard({ post, editHref, footer, muted, showAuthor = true 
             {s.label}
             {group && <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-px text-[10px] tracking-wider text-neutral-300">{group}</span>}
           </span>
-          {post.deadline && !muted ? (
+          {done ? (
+            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-green/30 bg-green/10 px-2.5 text-xs font-medium text-green">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 12.5 10 17l9-10" />
+              </svg>
+              Done
+            </span>
+          ) : post.deadline && !muted ? (
             <Countdown deadline={post.deadline} />
           ) : !post.deadline ? (
             <span className="inline-flex h-6 items-center rounded-full border border-yellow/30 bg-yellow/10 px-2.5 text-xs font-medium text-yellow">Date TBA</span>
           ) : null}
         </div>
 
-        <h2 className="mt-3 text-lg leading-snug font-semibold text-neutral-100">
+        <h2 className={`mt-3 text-lg leading-snug font-semibold text-neutral-100 ${done ? "line-through decoration-neutral-500" : ""}`}>
           {/* Stretched link: the whole card opens the deadline's link. */}
           <a href={post.url} target="_blank" rel="noopener noreferrer" className="after:absolute after:inset-0 after:rounded-[17px] focus:outline-none">
             {post.title}
@@ -53,11 +76,34 @@ export function DeadlineCard({ post, editHref, footer, muted, showAuthor = true 
             </svg>
             {showAuthor && post.author_name && <span className="truncate">· {post.author_name}</span>}
           </span>
-          {editHref && (
-            <Link href={editHref} className="relative z-10 -my-1 rounded-full border border-white/10 px-3 py-1 font-medium text-neutral-300 transition-colors hover:bg-white/10">
-              Edit
-            </Link>
-          )}
+          <span className="relative z-10 -my-1 flex shrink-0 gap-1.5">
+            {editHref && (
+              <Link href={editHref} className="rounded-full border border-white/10 px-3 py-1 font-medium text-neutral-300 transition-colors hover:bg-white/10">
+                Edit
+              </Link>
+            )}
+            {onDone && (
+              <button
+                type="button"
+                onClick={onDone}
+                aria-pressed={!!done}
+                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 font-medium transition-colors ${
+                  done ? "border-white/10 text-neutral-400 hover:bg-white/10" : "border-green/30 bg-green/10 text-green hover:bg-green/20"
+                }`}
+              >
+                {done ? (
+                  "Undo"
+                ) : (
+                  <>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M5 12.5 10 17l9-10" />
+                    </svg>
+                    Done
+                  </>
+                )}
+              </button>
+            )}
+          </span>
         </div>
         {footer && <div className="relative z-10 mt-4">{footer}</div>}
       </div>
