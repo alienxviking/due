@@ -8,7 +8,8 @@ export function PageHead({ title, subtitle, generate, right, className }: { titl
     <header className={cn("flex items-end justify-between gap-4 pt-[max(64px,calc(env(safe-area-inset-top)+56px))] pb-6 md:pt-14 md:pb-8", className)}>
       <div className="min-w-0">
         <Link href="/" className="mb-3 inline-flex items-center gap-2 text-[13px] font-medium tracking-wide text-neutral-500">
-          <span className="size-1.5 rounded-full bg-tint shadow-[0_0_10px_2px_var(--tint)]" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- static app icon */}
+          <img src="/icons/due-192.png" alt="" width={20} height={20} className="size-5 rounded-[6px] ring-1 ring-white/10" />
           DUE · 24BCS
         </Link>
         <h1 className="text-chrome text-[40px] leading-[1.05] font-bold tracking-tight md:text-6xl">{title}</h1>

@@ -13,10 +13,8 @@ const out = [
 for (const [file, size] of out) {
   await sharp(svg, { density: 300 }).resize(size, size).png().toFile(file);
 }
-// Maskable: shrink the artwork into the 80% safe zone on the same background.
-const inner = await sharp(svg, { density: 300 }).resize(410, 410).png().toBuffer();
-await sharp({ create: { width: 512, height: 512, channels: 4, background: "#0063e6" } })
-  .composite([{ input: inner, gravity: "center" }])
-  .png()
-  .toFile("public/icons/due-maskable-512.png");
+// Maskable: the artwork already sits inside Android's 80% safe zone, so the full icon works as is.
+await sharp(svg, { density: 300 }).resize(512, 512).png().toFile("public/icons/due-maskable-512.png");
+// Monochrome badge for the Android status bar.
+await sharp(await readFile("public/icons/badge.svg"), { density: 300 }).resize(96, 96).png().toFile("public/icons/due-badge-96.png");
 console.log("icons written");

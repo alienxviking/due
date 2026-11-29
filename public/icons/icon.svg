@@ -1,17 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a9bff"/>
-      <stop offset="1" stop-color="#0063e6"/>
-    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="0%" r="85%"><stop offset="0" stop-color="#1e3a8a" stop-opacity=".55"/><stop offset="1" stop-color="#050506" stop-opacity="0"/></radialGradient>
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="320"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a3a3a3"/></linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
   </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <!-- calendar page -->
-  <rect x="116" y="132" width="280" height="264" rx="44" fill="#fff"/>
-  <path d="M116 176a44 44 0 0 1 44-44h192a44 44 0 0 1 44 44v28H116z" fill="#ff3b30"/>
-  <rect x="176" y="104" width="22" height="64" rx="11" fill="#fff"/>
-  <rect x="314" y="104" width="22" height="64" rx="11" fill="#fff"/>
-  <!-- clock hands -->
-  <circle cx="256" cy="300" r="66" fill="none" stroke="#0063e6" stroke-width="20"/>
-  <path d="M256 262v40l26 18" fill="none" stroke="#0063e6" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="512" height="512" fill="#050506"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <!-- Clock face; the red arc is the deadline closing in -->
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="26"/>
+  <path d="M256 106 A150 150 0 0 1 362.1 149.9" fill="none" stroke="#fb7185" stroke-width="26" stroke-linecap="round" filter="url(#soft)"/>
+  <path d="M256 106 A150 150 0 0 1 362.1 149.9" fill="none" stroke="#fb7185" stroke-width="26" stroke-linecap="round"/>
+  <!-- Hands at 10:10 that read as a tick -->
+  <path d="M190 224 L256 288 L360 166" fill="none" stroke="url(#chrome)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="288" r="12" fill="#050506"/>
 </svg>

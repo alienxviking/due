@@ -9,6 +9,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="relative mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
       <Backdrop />
+      {/* eslint-disable-next-line @next/next/no-img-element -- static app icon */}
+      <img src="/icons/due-192.png" alt="" width={84} height={84} className="mb-6 size-[84px] rounded-[22px] shadow-[0_20px_60px_-15px_rgb(96_165_250/0.45)] ring-1 ring-white/10" />
       <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs tracking-wide text-neutral-400 backdrop-blur">
         <span className="size-1.5 rounded-full bg-tint shadow-[0_0_10px_2px_var(--tint)]" />
         For SST 24BCS
