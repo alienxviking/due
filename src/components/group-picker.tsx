@@ -8,6 +8,7 @@ import { setGroup } from "@/app/(app)/actions";
 import { Segmented } from "@/components/motion/segmented";
 import { Spinner } from "@/components/ios/spinner";
 import { tap } from "@/lib/haptics";
+import { reloadIfStale } from "@/lib/stale";
 
 /** First sign-in: one big glass card per group. */
 export function GroupChoice({ groups }: { groups: string[] }) {
@@ -23,6 +24,7 @@ export function GroupChoice({ groups }: { groups: string[] }) {
         await setGroup(g);
         router.replace("/");
       } catch (e) {
+        if (reloadIfStale(e)) return;
         setPicked(null);
         toast.error((e as Error).message || "Couldn't save that. Try again.");
       }
@@ -75,6 +77,7 @@ export function GroupSetting({ groups, current }: { groups: string[]; current: s
             await setGroup(g);
             toast.success(`You're in Group ${g}`);
           } catch (e) {
+        if (reloadIfStale(e)) return;
             setValue(prev);
             toast.error((e as Error).message || "Couldn't save that. Try again.");
           }

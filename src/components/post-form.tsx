@@ -127,7 +127,7 @@ export function PostForm({
                 )}
               </AnimatePresence>
             </AutoHeight>
-            {hasDate && <p className="mt-2 text-xs text-neutral-500">Indian time. Reminders every 3 hours during the last 24.</p>}
+            {hasDate && <p className="mt-2 text-xs text-neutral-500">Indian time. Reminders every 3 hours during the last 24, quiet from 1 to 7 AM.</p>}
           </div>
 
           <div>

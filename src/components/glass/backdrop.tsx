@@ -1,8 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { BackgroundBeams } from "@/components/ui/background-beams";
-import { Spotlight } from "@/components/ui/spotlight-new";
+
+// Decoration only: split out of the main bundle so buttons work sooner after opening.
+const Spotlight = dynamic(() => import("@/components/ui/spotlight-new").then((m) => m.Spotlight), { ssr: false });
+const BackgroundBeams = dynamic(() => import("@/components/ui/background-beams").then((m) => m.BackgroundBeams), { ssr: false });
 
 /**
  * Fixed scene behind every page: dot grid + Aceternity spotlight beams + background beams.

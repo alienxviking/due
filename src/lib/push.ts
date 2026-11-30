@@ -2,7 +2,7 @@ import "server-only";
 import webpush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type PushMessage = { title: string; body: string; url: string; tag?: string };
+export type PushMessage = { title: string; body: string; url: string; tag?: string; silent?: boolean };
 
 let configured = false;
 function configure() {

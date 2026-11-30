@@ -62,9 +62,12 @@
 html {
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+  /* Glows that poke past the edge must never widen the page: on phones that opens it zoomed in. */
+  overflow-x: clip;
 }
 
 body {
+  overflow-x: clip;
   background: var(--bg);
   color: var(--label);
   font-family: var(--font-sans);

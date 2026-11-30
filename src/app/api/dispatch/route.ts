@@ -11,6 +11,12 @@ export const maxDuration = 30;
 
 type Event = { id: number; kind: string; post_id: string };
 
+/** Quiet hours, 1 AM to 7 AM in India: routine reminders are skipped and everything else arrives silently. */
+function isQuietHours(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(now));
+  return hour >= 1 && hour < 7;
+}
+
 function message(kind: string, p: Post): PushMessage | null {
   const due = p.deadline ? `due ${formatDeadline(p.deadline)}` : "deadline TBA";
   const tag = `${p.id}:${kind}`;
@@ -56,6 +62,7 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
+  const quiet = isQuietHours();
   let processed = 0;
   let devices = 0;
 
@@ -71,7 +78,13 @@ export async function POST(request: NextRequest) {
         // Skip stale events: e.g. a reminder for a post that was un-approved meanwhile.
         const stillRelevant = post && (ev.kind === "submitted" || ev.kind === "rejected" || post.status === "approved");
 
-        if (post && msg && stillRelevant) {
+        // Quiet hours: drop routine reminders (the next 3-hour one comes after 7 AM),
+        // but always send the last one when the deadline is 3 hours or less away.
+        const hoursLeft = post?.deadline ? (new Date(post.deadline).getTime() - Date.now()) / 3600e3 : Infinity;
+        const skipForQuiet = quiet && ev.kind.startsWith("reminder") && hoursLeft > 3;
+        if (msg && quiet) msg.silent = true;
+
+        if (post && msg && stillRelevant && !skipForQuiet) {
           let audience: string[] = [];
           if (ev.kind === "submitted") {
             const { data } = await admin.from("profiles").select("id").eq("role", "admin");

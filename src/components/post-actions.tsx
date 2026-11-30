@@ -10,6 +10,7 @@ import { GhostButton, GlowButton } from "@/components/glass/buttons";
 import { PromptAlert } from "@/components/ios/alert";
 import { HoldToConfirmButton } from "@/components/spectrumui/hold-to-confirm";
 import { success } from "@/lib/haptics";
+import { reloadIfStale } from "@/lib/stale";
 import type { Post } from "@/lib/types";
 
 /** Removes a card the moment an action starts (optimistic); brings it back if the server says no. */
@@ -24,6 +25,7 @@ function useRemovable() {
         success();
         toast.success(done);
       } catch (e) {
+        if (reloadIfStale(e)) return;
         setGone(false);
         toast.error((e as Error).message || "Something went wrong. Try again.");
       }

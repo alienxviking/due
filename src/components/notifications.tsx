@@ -214,7 +214,7 @@ export function NotificationSettings() {
         ? "This browser can't receive notifications. Use Chrome or Samsung Internet on Android (not Secret/Incognito mode), or Safari on iPhone."
         : status === "ios-install"
           ? "On iPhone, notifications only work after adding Due to your Home Screen."
-          : "New deadlines, plus reminders 24 hours and 2 hours before each one.");
+          : "New deadlines, plus reminders every 3 hours on the last day. Quiet from 1 to 7 AM.");
 
   return (
     <GlassCard>
@@ -299,7 +299,7 @@ export function NotificationBanner() {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-neutral-100">{status === "ios-install" ? "Add Due to your Home Screen" : "Never miss a deadline"}</p>
                 <p className="text-sm text-neutral-400">
-                  {status === "ios-install" ? "iPhone only sends reminders to apps on the Home Screen." : "Turn on reminders for 24 hours and 2 hours before."}
+                  {status === "ios-install" ? "iPhone only sends reminders to apps on the Home Screen." : "Get reminders on the last day, quiet from 1 to 7 AM."}
                 </p>
                 {status === "ios-install" && <IOSSteps />}
               </div>

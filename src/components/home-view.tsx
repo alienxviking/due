@@ -12,6 +12,7 @@ import { useIslandNext } from "@/components/island";
 import { NextUp } from "@/components/next-up";
 import { subjectOf } from "@/lib/subject";
 import { success, tap } from "@/lib/haptics";
+import { reloadIfStale } from "@/lib/stale";
 import { formatDeadline, GROUPS, groupOf, type Group } from "@/lib/time";
 import type { Post } from "@/lib/types";
 
@@ -67,6 +68,7 @@ export function HomeView({ posts: all, doneIds, isAdmin, now }: { posts: Post[];
           toast.success("Done. No more reminders for this one.");
         }
       } catch (e) {
+        if (reloadIfStale(e)) return;
         setOverrides((o) => ({ ...o, [p.id]: !next }));
         toast.error((e as Error).message || "Couldn't save that. Try again.");
       }

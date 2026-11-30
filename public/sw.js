@@ -15,6 +15,7 @@ self.addEventListener("push", (event) => {
       tag: data.tag,
       icon: "/icons/due-192.png",
       badge: "/icons/due-badge-96.png",
+      silent: !!data.silent, // quiet hours (1-7 AM): no sound or vibration
       data: { url: data.url || "/" },
     }),
   );
