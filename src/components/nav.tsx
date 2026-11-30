@@ -41,14 +41,19 @@ function DockIcon({ mouseX, item }: { mouseX: MotionValue<number>; item: Item })
   const { Icon } = item;
 
   return (
-    <Link href={item.href} aria-label={item.title}>
+    // The link's square box is the target, so the corners around the round icon count as a hit too.
+    <Link
+      href={item.href}
+      aria-label={item.title}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="group flex outline-none"
+    >
       <motion.div
         ref={ref}
         style={{ width: size, height: size }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        className={`relative flex aspect-square items-center justify-center rounded-full transition-colors ${
-          item.primary ? "bg-white text-black" : item.active ? "bg-white/15 text-white" : "bg-white/[0.06] text-neutral-400 hover:text-white"
+        className={`relative flex aspect-square items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-white/70 ${
+          item.primary ? "bg-white text-black" : item.active ? "bg-white/15 text-white" : "bg-white/[0.06] text-neutral-400 group-hover:text-white"
         }`}
       >
         <AnimatePresence>
@@ -57,7 +62,7 @@ function DockIcon({ mouseX, item }: { mouseX: MotionValue<number>; item: Item })
               initial={{ opacity: 0, y: 10, x: "-50%" }}
               animate={{ opacity: 1, y: 0, x: "-50%" }}
               exit={{ opacity: 0, y: 2, x: "-50%" }}
-              className="absolute -top-9 left-1/2 w-fit rounded-md border border-white/10 bg-neutral-900 px-2 py-0.5 text-xs whitespace-pre text-white"
+              className="pointer-events-none absolute -top-9 left-1/2 w-fit rounded-md border border-white/10 bg-neutral-900 px-2 py-0.5 text-xs whitespace-pre text-white"
             >
               {item.title}
             </motion.div>
@@ -83,8 +88,14 @@ export function Nav({ isAdmin, pending }: { isAdmin: boolean; pending: number })
       <motion.nav
         onMouseMove={(e) => mouseX.set(e.pageX)}
         onMouseLeave={() => mouseX.set(Infinity)}
-        className="fixed bottom-6 left-1/2 z-30 hidden h-[68px] -translate-x-1/2 items-end gap-3 rounded-2xl border border-white/10 bg-bar px-4 pb-3 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl md:flex"
+        className="fixed bottom-6 left-1/2 z-30 hidden h-[88px] -translate-x-1/2 items-end gap-3 px-[17px] pb-[13px] md:flex"
       >
+        {/* The bar is only the backdrop. The nav itself is taller, so a magnified icon (72px, taller than
+            the bar) stays inside the hover area and its top edge keeps tracking the pointer and taking clicks. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[68px] rounded-2xl border border-white/10 bg-bar shadow-[0_20px_50px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl"
+        />
         {items.map((item) => (
           <DockIcon key={item.href} mouseX={mouseX} item={item} />
         ))}
