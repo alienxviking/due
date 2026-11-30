@@ -41,14 +41,19 @@ function DockIcon({ mouseX, item }: { mouseX: MotionValue<number>; item: Item })
   const { Icon } = item;
 
   return (
-    <Link href={item.href} aria-label={item.title} className="flex rounded-full">
+    // The link's square box is the target, so the corners around the round icon count as a hit too.
+    <Link
+      href={item.href}
+      aria-label={item.title}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="group flex outline-none"
+    >
       <motion.div
         ref={ref}
         style={{ width: size, height: size }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        className={`relative flex aspect-square items-center justify-center rounded-full transition-colors ${
-          item.primary ? "bg-white text-black" : item.active ? "bg-white/15 text-white" : "bg-white/[0.06] text-neutral-400 hover:text-white"
+        className={`relative flex aspect-square items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-white/70 ${
+          item.primary ? "bg-white text-black" : item.active ? "bg-white/15 text-white" : "bg-white/[0.06] text-neutral-400 group-hover:text-white"
         }`}
       >
         <AnimatePresence>
