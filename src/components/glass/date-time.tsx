@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -38,13 +39,17 @@ export function prettyTime(time: string) {
   return `${h}:${pad(m)} ${pm ? "PM" : "AM"}`;
 }
 
-/** Popover that closes on outside tap or Escape. */
+/** Popover that closes on outside tap or Escape. The panel is portalled, so both refs count as "inside". */
 function usePopover() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !panelRef.current?.contains(t)) setOpen(false);
+    };
     const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", down);
     document.addEventListener("keydown", key);
@@ -53,13 +58,63 @@ function usePopover() {
       document.removeEventListener("keydown", key);
     };
   }, [open]);
-  return { open, setOpen, ref };
+  return { open, setOpen, ref, panelRef };
 }
 
-// Phones: a sheet floating above the tab bar. Desktop: a popover under the field.
-const panel =
-  "fixed inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-[60] md:absolute md:inset-x-auto md:bottom-auto md:top-[calc(100%+8px)] md:z-30 rounded-2xl border border-white/10 bg-[#0e0e10]/95 p-3 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl";
-const pop = { initial: { opacity: 0, y: -6, scale: 0.97 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: -6, scale: 0.97 }, transition: { duration: 0.16 } };
+const look = "rounded-2xl border border-white/10 bg-[#0e0e10]/95 p-3 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.9)] backdrop-blur-xl";
+
+/**
+ * Rendered into <body> so page transitions (which use transforms) can't trap it.
+ * Phones: a sheet floating just above the tab bar. Desktop: pinned under the field, following scroll.
+ */
+function Floating({ open, anchor, panelRef, align, width, label, children }: { open: boolean; anchor: React.RefObject<HTMLDivElement | null>; panelRef: React.RefObject<HTMLDivElement | null>; align: "left" | "right"; width: number; label: string; children: React.ReactNode }) {
+  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
+  const [desktop, setDesktop] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const d = window.matchMedia("(min-width: 768px)").matches;
+      setDesktop(d);
+      const r = anchor.current?.getBoundingClientRect();
+      if (!r) return;
+      // Below the field if it fits, otherwise above it; never off-screen.
+      const h = panelRef.current?.offsetHeight ?? 400;
+      const below = r.bottom + 8;
+      const top = below + h <= window.innerHeight - 8 ? below : Math.max(8, r.top - 8 - h);
+      setPos(align === "left" ? { top, left: r.left } : { top, right: window.innerWidth - r.right });
+    };
+    place();
+    const again = requestAnimationFrame(place); // re-place once the panel has a real height
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(again);
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, anchor, align, panelRef]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-label={label}
+          initial={{ opacity: 0, y: desktop ? -6 : 12, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: desktop ? -6 : 12, scale: 0.97 }}
+          transition={{ duration: 0.16 }}
+          style={desktop && pos ? { position: "fixed", width, ...pos } : undefined}
+          className={cn(look, "z-[70]", desktop ? "" : "fixed inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))]")}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
   return (
@@ -71,7 +126,7 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
 
 /** Glass calendar. Writes a hidden `name` input in YYYY-MM-DD. */
 export function DateField({ name, value, onChange, min, today }: { name: string; value: string; onChange: (v: string) => void; min: string; today: string }) {
-  const { open, setOpen, ref } = usePopover();
+  const { open, setOpen, ref, panelRef } = usePopover();
   const start = parse(value || (today >= min ? today : min));
   const [view, setView] = useState({ y: start.y, m: start.m });
 
@@ -110,9 +165,7 @@ export function DateField({ name, value, onChange, min, today }: { name: string;
           <path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div {...pop} role="dialog" aria-label="Choose a date" className={cn(panel, "origin-bottom md:left-0 md:w-80 md:origin-top-left")}>
+      <Floating open={open} anchor={ref} panelRef={panelRef} align="left" width={320} label="Choose a date">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-sm font-semibold text-neutral-100">
                 {MONTHS[view.m]} <span className="text-neutral-500">{view.y}</span>
@@ -171,9 +224,7 @@ export function DateField({ name, value, onChange, min, today }: { name: string;
                 ))}
               </div>
             )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Floating>
     </div>
   );
 }
@@ -206,7 +257,7 @@ function Column<T extends number | string>({ items, value, label, onPick, open }
 
 /** Glass time picker: common deadline times plus hour / minute / AM-PM columns. Writes HH:MM. */
 export function TimeField({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) {
-  const { open, setOpen, ref } = usePopover();
+  const { open, setOpen, ref, panelRef } = usePopover();
   const { h, m, pm } = to12(value);
   // Minutes not on the list (e.g. 23:07 from an old post) still show as selected.
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort((a, b) => a - b);
@@ -221,9 +272,7 @@ export function TimeField({ name, value, onChange }: { name: string; value: stri
           <path d="M12 7v5l3 2" />
         </svg>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div {...pop} role="dialog" aria-label="Choose a time" className={cn(panel, "origin-bottom md:right-0 md:w-64 md:origin-top-right")}>
+      <Floating open={open} anchor={ref} panelRef={panelRef} align="right" width={256} label="Choose a time">
             <div className="mb-3 grid grid-cols-2 gap-1.5">
               {PRESETS.map((t) => (
                 <button
@@ -255,9 +304,7 @@ export function TimeField({ name, value, onChange }: { name: string; value: stri
             <button type="button" onClick={() => setOpen(false)} className="mt-3 w-full rounded-full bg-white/[0.06] py-2 text-sm font-medium text-neutral-200 hover:bg-white/10">
               Done
             </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Floating>
     </div>
   );
 }
